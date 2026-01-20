@@ -1,7 +1,5 @@
 # RareChain Data Construction Pipeline
 
-](https://www.python.org/downloads/)
-
 This repository contains the source code used to construct the **RareChain** dataset, a large-scale Named Entity Recognition (NER) dataset for rare diseases derived from PubMed abstracts.
 
 The pipeline follows a rigorous four-stage process: automated retrieval, LLM-based semantic scoring, expert-level entity validation, and high-precision sentence segmentation.
