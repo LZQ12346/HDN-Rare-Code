@@ -35,67 +35,21 @@ def extract_json_from_text(text):
                     continue
     return None
 
+
+REVIEW_TEMPLATE = (Path(__file__).resolve().parent / "prompts" / "medgemma_review_prompt.txt").read_text(encoding="utf-8")
+
+
 def build_entity_validation_prompt(rare_name, abstract, text, entity, entity_type):
-    """
-    Constructs the prompt for validating a single entity using MedGemma.
-    """
-    return f"""# Task: Entity Validation and Correction
-You are a professional biomedical entity annotation expert. Your task is to validate whether a given entity appears in the specified **sentence** and whether its **entity type** is correct, considering the full **abstract context**.
+    fields = {
+        "rare_name": rare_name or "",
+        "abstract": abstract or text,
+        "initial_entities": json.dumps(
+            [{"entity": entity, "entity_type": entity_type}], ensure_ascii=False
+        ),
+    }
+    # Leave the literal dictionary braces in the template's output example intact.
+    return re.sub(r"\{(\w+)\}", lambda match: fields[match[1]], REVIEW_TEMPLATE)
 
-## Input Information:
-**Rare Disease Name**: {rare_name}
-
-**Abstract Text**:
-{abstract}
-
-**Sentence Text**:
-{text}
-
-**Entity to Validate**:
-* Entity Text: "{entity}"
-* Labeled Type: {entity_type}
-
-## Valid Entity Types:
-* rare disease
-* disease
-* gene
-* mutation
-* protein
-* symptom
-* chemical
-
-## Validation Rules:
-1. First, locate whether the entity text (exact or case-insensitive match) appears in the **sentence**, using the **abstract** as supporting context when necessary.
-2. If the entity appears, verify if the labeled **entity type** is correct based on the **sentence meaning and abstract context**.
-3. If the entity type is wrong, correct it according to biomedical semantics.
-4. If the entity does **not** appear in the sentence, but the **abstract** contains a very similar or more accurate mention (e.g., a synonym or abbreviation), correct it using that reference.
-5. If the entity appears but does not belong to any of the seven valid types, mark it as invalid.
-6. Be strict: if there is uncertainty about occurrence or entity type, mark as invalid.
-
-## Output Format:
-Please respond with ONLY a JSON object (no additional text):
-If entity is valid and type is correct:
-{{"valid": true, "entity": "{entity}", "entity_type": "{entity_type}"}}
-
-If entity is valid but type needs correction:
-{{"valid": true, "entity": "<corrected_entity_text>", "entity_type": "<correct_type>", "original_type": "{entity_type}", "reason": "<brief explanation>"}}
-
-If the sentence contains similar entities (found in abstract):
-{{"valid": true, "entity": "<corrected_entity_text>", "entity_type": "<correct_type>", "original_type": "{entity_type}", "reason": "<brief explanation>"}}
-
-If entity is invalid (not found in sentence or abstract):
-{{"valid": false, "entity": "{entity}", "entity_type": "{entity_type}", "reason": "Entity not found in sentence or abstract"}}
-
-If entity is invalid (not belong to any of the specified entity types):
-{{"valid": false, "entity": "{entity}", "entity_type": "{entity_type}", "reason": "Entity not belong to any of the specified entity types"}}
-
-## Important Notes:
-* Always consider the **abstract** for context, synonyms, or clarifications, but the primary check is within the **sentence**.
-* Output must be a single valid JSON object.
-* Case-insensitive matching is acceptable.
-* Do not include any explanations outside the JSON.
-* Be consistent and conservative — if unsure, mark invalid.
-"""
 
 ##### API Configuration #####
 openai_api_key = "EMPTY"  # Replace with your actual key or use env variables
@@ -118,7 +72,13 @@ async def validate_single_entity(rare_name, text, entity, entity_type, semaphore
                 response = await client.chat.completions.create(
                     model="medgemma-27b-it",
                     messages=[
-                        {"role": "system", "content": "You are a professional biomedical entity validator. Always respond with valid JSON only."},
+                        # Preserve the single-candidate response expected by this script.
+                        {"role": "system", "content": (
+                            "Review only the supplied candidate in the target sentence using the abstract for context. "
+                            "Return one JSON object with valid (boolean), entity and entity_type. "
+                            "Set valid to false if removed. Include original_type if the type changes. "
+                            f"Target sentence: {text}"
+                        )},
                         {"role": "user", "content": prompt}
                     ],
                     temperature=0,

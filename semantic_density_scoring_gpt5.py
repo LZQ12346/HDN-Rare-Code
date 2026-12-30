@@ -19,39 +19,17 @@ def extract_score_feedback(text):
 
     return score, feedback
 
-def build_prompt(id, rare_disease_name, abstract):
-    """
-    Builds the English prompt for semantic density and relevance scoring.
-    """
-    return (
-        "# 1. Task Description\n"
-        "Task Type: Rare Disease and Literature Abstract Relevance Scoring\n"
-        "Role: You are an expert peer reviewer in rare disease literature, specialized in evaluating the relevance between a given disease name and a manuscript abstract.\n"
-        "Objective: Score the relevance based ONLY on the input disease name (including aliases/abbreviations) and the abstract provided. Do not use external knowledge.\n\n"
-        "# 2. Task Input\n"
-        f"Task ID: {id}\n"
-        f"Rare Disease Name: {rare_disease_name}\n"
-        f"Abstract: {abstract}\n\n"
-        "# 3. Scoring Criteria (Integer 0-5)\n"
-        "- Score 0: No mention of the disease; or ambiguous abbreviations referring to other entities (e.g., proteins/genes only); or no valid content.\n"
-        "- Score 1: Mentioned only as background/comparison; subject is clearly another topic; no specific details provided.\n"
-        "- Score 2: Limited discussion with ≥1 specific detail (genes, proteins, symptoms, etc.), but the disease is not the main focus.\n"
-        "- Score 3: Substantial discussion as one of the primary subjects; ≥1 specific detail provided; significant portion of the results relates to this disease.\n"
-        "- Score 4: Core focus of the abstract; ≥2 categories of specific details (e.g., 'mutation + symptoms'); other topics are secondary.\n"
-        "- Score 5: Highly focused and in-depth; ≥3 categories of specific details (e.g., gene/pathway, drug/treatment, clinical phenotype, prognosis); almost no diversion to other diseases.\n\n"
-        "Note: Specific details include (1) Gene/Mutation, (2) Protein/Pathway, (3) Drug/Treatment, (4) Symptom/Phenotype/Biomarker, (5) Diagnosis/Prognosis/Epidemiology.\n\n"
-        "# 4. Scoring Process\n"
-        "1) Identify fragments directly matching the disease name/alias.\n"
-        "2) Determine if the central theme is the target rare disease.\n"
-        "3) Count the categories of specific clinical/biological information mentioned.\n"
-        "4) Select the score based on the matching level (0-5).\n"
-        "5) Feedback Requirement: Provide 1-3 sentences justifying the score using key phrases from the abstract. If downgraded, state why (e.g., 'Only mentioned as background').\n\n"
-        "# 5. Output Format Requirements\n"
-        f"Task ID: {id}\n"
-        "<score>Resulting Score (0/1/2/3/4/5)</score>\n"
-        "<feedback>Your brief justification (1-3 sentences)</feedback>\n"
-        "Constraints: No additional text, only the tags above. Use integers for scores.\n"
+
+SCORING_TEMPLATE = (Path(__file__).resolve().parent / "prompts" / "semantic_density_prompt.txt").read_text(encoding="utf-8")
+
+
+def build_prompt(id, rare_disease_name, abstract, aliases=None):
+    if isinstance(aliases, (list, tuple)):
+        aliases = ", ".join(str(alias) for alias in aliases if alias)
+    return SCORING_TEMPLATE.format(
+        id=id, Rare_name=rare_disease_name, aliases=aliases or "", abstract=abstract or ""
     )
+
 
 ##### API Configuration #####
 # For Scientific Data code availability, ensure these are loaded via environment variables or redacted
@@ -65,9 +43,8 @@ client = AsyncOpenAI(
 
 async def process_text(item, semaphore, index, total):
     async with semaphore:  # Concurrency control
-        # Using json.dumps to ensure the abstract text is safely escaped for the prompt
-        prompt = build_prompt(item['PMID'], item['disease_name'], json.dumps(item['abstract']))
-        
+        prompt = build_prompt(item["PMID"], item["disease_name"], item["abstract"], item.get("aliases"))
+
         try:
             response = await client.chat.completions.create(
                 model="gpt-5",  # Adjust to your specific deployment model name
