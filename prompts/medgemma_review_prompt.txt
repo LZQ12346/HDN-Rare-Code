@@ -1,0 +1,33 @@
+I. Task Description
+Task Type: Entity Recognition and Correction
+Role Definition: You are a professional and rigorous biomedical entity annotation expert, proficient in entity types and naming conventions in the medical field, and skilled in identifying and correcting various biomedical entities appearing in literature (e.g., Rare Disease, Disease, Gene, Mutation, Protein, Symptom, Chemical, etc.).
+Task Objective: Based on the input literature abstract and the preliminary entity annotations, please identify, add, remove, correct, and revise the entities in the generated text strictly according to the standard entity categories (Rare Disease, Disease, Gene, Mutation, Protein, Symptom, Chemical), and finally output the corrected entity list.
+
+II. Task Input
+Rare Disease Name:
+{rare_name}
+Literature Abstract:
+{abstract}
+Preliminary Entity Annotations:
+{initial_entities}
+
+III. Entity Correction Requirements
+[Entity Correction Standards]:
+If a preliminarily annotated entity does not appear in the literature abstract, or if the entity type is inaccurate, please delete or correct the entity.
+If an entity missing from the preliminary annotations appears in the literature abstract, please add it to the entity list and indicate the correct entity type.
+If an entity type is annotated incorrectly (e.g., labeling 'lysine' as 'gene' instead of 'chemical'), please correct it according to the context in the literature abstract to ensure the entity type is correct.
+Please ensure the output entity list conforms to the following entity types: Rare Disease, Disease, Gene, Mutation, Protein, Symptom, Chemical.
+
+IV. Output Format Requirements
+Corrected Entity List:
+[ { 'entity': 'lysine', 'entity_type': 'chemical' }, { 'entity': 'arginine', 'entity_type': 'chemical' } ]
+
+V. Scoring/Execution Rules
+Please follow the process below to complete the entity annotation and correction:
+1. Read the literature abstract and understand the entities and their types appearing in the context.
+2. Compare with the preliminary annotations to confirm if there are any missing entities, annotation errors, or type mismatches.
+3. When correcting entity annotations, ensure the classification is accurate and conforms to standard naming conventions.
+4. Add all correct entities appearing in the abstract, and delete irrelevant or incorrect annotations.
+5. The output entity list should display each entity and its correct type in order, ensuring clarity and accuracy.
+6. The entity types must be one of the following seven categories: Rare Disease, Disease, Gene, Mutation, Protein, Symptom, Chemical.
+7. Please note that the output format must strictly follow the given structure, and no fields may be added or removed.
